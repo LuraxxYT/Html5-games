@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HTML5 Games Arcade</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #334155;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      padding-bottom: 40px;
+    }
+
+    header {
+      max-width: 960px;
+      margin: 0 auto 20px auto;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 6px;
+      color: var(--accent);
+    }
+
+    #stats {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 960px;
+      margin: 0 auto 20px auto;
+    }
+
+    input[type="search"] {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: var(--card);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input[type="search"]:focus {
+      border-color: var(--accent);
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .filter-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid #334155;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border-color: var(--accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: 12px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px 12px;
+      text-decoration: none;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      min-height: 92px;
+      transition: transform 0.12s ease, background 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .card:active, .card:hover {
+      background: var(--card-hover);
+      transform: scale(0.98);
+      border-color: var(--accent);
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .loader {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 0;
+      grid-column: 1 / -1;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎮 HTML5 Games</h1>
+    <div id="stats">Lade Spieleliste...</div>
+  </header>
+
+  <div class="controls">
+    <input type="search" id="search" placeholder="Spiel suchen (z.B. Count Masters, Runner, Moto...)" autocomplete="off" />
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">Alle Spiele</button>
+      <button class="filter-btn" data-filter="runner">Runner & Casual</button>
+      <button class="filter-btn" data-filter="action">Action & Shooter</button>
+      <button class="filter-btn" data-filter="puzzle">Puzzle & Classic</button>
+    </div>
+  </div>
+
+  <main class="grid" id="grid">
+    <div class="loader">Spiele werden geladen...</div>
+  </main>
+
+  <script>
+    // Fallback-Repo, falls lokal oder über eine eigene Domain geöffnet
+    const DEFAULT_OWNER = "sslightly";
+    const DEFAULT_REPO = "Html5-games";
+    const BRANCH = "main";
+
+    // Erkennt automatisch deinen GitHub-Usernamen, wenn es über username.github.io/repo läuft
+    function detectRepo() {
+      const host = window.location.hostname;
+      const pathParts = window.location.pathname.split("/").filter(Boolean);
+      if (host.endsWith(".github.io") && pathParts.length > 0) {
+        return {
+          owner: host.replace(".github.io", ""),
+          repo: pathParts[0]
+        };
+      }
+      return { owner: DEFAULT_OWNER, repo: DEFAULT_REPO };
+    }
+
+    function formatTitle(filename) {
+      return filename
+        .replace(/\.(html|htm)$/i, "")
+        .replace(/\(1\)/g, "")
+        .replace(/[_-]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/\b\w/g, char => char.toUpperCase());
+    }
+
+    function categorize(name) {
+      const n = name.toLowerCase();
+      if (/run|dash|surfer|count|moto|road|jump|flappy|ovo|vex|slope|climb/.test(n)) return "runner";
+      if (/1v1|gun|minecraft|fnaf|freddy|among|cuphead|angry|zombies|playground|combat/.test(n)) return "action";
+      if (/2048|mine|candy|tetris|pac|rope|color|match|peggle|osu|tiles/.test(n)) return "puzzle";
+      return "other";
+    }
+
+    let allGames = [];
+    let currentFilter = "all";
+
+    const grid = document.getElementById("grid");
+    const stats = document.getElementById("stats");
+    const searchInput = document.getElementById("search");
+
+    function renderGames() {
+      const query = searchInput.value.toLowerCase().trim();
+      const filtered = allGames.filter(game => {
+        const matchesQuery = game.title.toLowerCase().includes(query) || game.file.toLowerCase().includes(query);
+        const matchesFilter = currentFilter === "all" || game.category === currentFilter;
+        return matchesQuery && matchesFilter;
+      });
+
+      stats.textContent = `${filtered.length} von ${allGames.length} Spielen verfügbar`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="loader">Keine passenden Spiele gefunden.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(game => `
+        <a class="card" href="${encodeURI(game.file)}">
+          <div class="card-title">${game.title}</div>
+        </a>
+      `).join("");
+    }
+
+    async function loadGames() {
+      const { owner, repo } = detectRepo();
+      const apiUrl = `https://github.com{owner}/${repo}/git/trees/${BRANCH}?recursive=1`;
+
+      try {
+        const response = await fetch(apiUrl);
+        if (!response.ok) throw new Error("GitHub API Limit oder Repo nicht gefunden");
+        const data = await response.json();
+
+        allGames = data.tree
+          .filter(item => item.type === "blob" && /\.(html|htm)$/i.test(item.path))
+          .filter(item => item.path.toLowerCase() !== "index.html")
+          .map(item => ({
+            file: item.path,
+            title: formatTitle(item.path),
+            category: categorize(item.path)
+          }))
+          .sort((a, b) => a.title.localeCompare(b.title));
+
+        renderGames();
+      } catch (err) {
+        grid.innerHTML = `<div class="loader">Fehler beim Laden: ${err.message}</div>`;
+      }
+    }
+
+    searchInput.addEventListener("input", renderGames);
+
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderGames();
+      });
+    });
+
+    loadGames();
+  </script>
+</body>
+</html>
