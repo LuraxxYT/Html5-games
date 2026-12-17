@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LuraxxYT Arcade</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --hover: #334155;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      padding-bottom: 40px;
+    }
+
+    header, .controls, .grid {
+      max-width: 960px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    #stats {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    input[type="search"] {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: var(--card);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input[type="search"]:focus {
+      border-color: var(--accent);
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .filter-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid #334155;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      border-color: var(--accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px 10px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 88px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      line-height: 1.3;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .card:active, .card:hover {
+      background: var(--hover);
+      border-color: var(--accent);
+    }
+
+    .loader {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 0;
+    }
+
+    /* Vollbild-Player Overlay */
+    #player-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 9999;
+      flex-direction: column;
+    }
+
+    #player-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    #back-btn {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 10000;
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      border: 1px solid #38bdf8;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎮 LuraxxYT Arcade</h1>
+    <div id="stats">Lade Spieleliste...</div>
+  </header>
+
+  <div class="controls">
+    <input type="search" id="search" placeholder="Spiel suchen (z.B. Count Masters, Moto, Ovo...)" autocomplete="off" />
+    <div class="filters">
+      <button class="filter-btn active" data-cat="all">Alle</button>
+      <button class="filter-btn" data-cat="runner">Runner & Casual</button>
+      <button class="filter-btn" data-cat="action">Action</button>
+      <button class="filter-btn" data-cat="classic">Puzzle & Klassiker</button>
+    </div>
+  </div>
+
+  <main class="grid" id="grid">
+    <div class="loader">Spiele werden geladen...</div>
+  </main>
+
+  <div id="player-overlay">
+    <button id="back-btn">← Menü</button>
+    <iframe id="player-frame" allowfullscreen></iframe>
+  </div>
+
+  <script>
+    const OWNER = "LuraxxYT";
+    const REPO = "Html5-games";
+    const BRANCH = "main";
+
+    function toTitle(file) {
+      return file
+        .replace(/\.(html|htm)$/i, "")
+        .replace(/\(1\)/g, "")
+        .replace(/[_-]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function getCategory(file) {
+      const f = file.toLowerCase();
+      if (/run|count|moto|road|jump|flappy|ovo|vex|dash/.test(f)) return "runner";
+      if (/1v1|gun|minecraft|fnaf|freddy|among|cuphead|angry|zombies|playground/.test(f)) return "action";
+      return "classic";
+    }
+
+    let games = [];
+    let activeCat = "all";
+
+    const grid = document.getElementById("grid");
+    const stats = document.getElementById("stats");
+    const search = document.getElementById("search");
+    const overlay = document.getElementById("player-overlay");
+    const frame = document.getElementById("player-frame");
+    const backBtn = document.getElementById("back-btn");
+
+    // Erkennt, ob die Seite im selben Repo (GitHub Pages / Cloudflare) oder extern liegt
+    const isSameOriginRepo =
+      window.location.hostname.endsWith(".github.io") &&
+      window.location.pathname.toLowerCase().includes(`/${REPO.toLowerCase()}`);
+
+    function getGameUrl(file) {
+      const encoded = encodeURIComponent(file);
+      if (isSameOriginRepo || window.location.hostname.endsWith(".pages.dev")) {
+        return `./${encoded}`;
+      }
+      return `https://jsdelivr.net{OWNER}/${REPO}@${BRANCH}/${encoded}`;
+    }
+
+    function openGame(file) {
+      frame.src = getGameUrl(file);
+      overlay.style.display = "flex";
+    }
+
+    backBtn.addEventListener("click", () => {
+      overlay.style.display = "none";
+      frame.src = "about:blank";
+    });
+
+    function render() {
+      const q = search.value.toLowerCase().trim();
+      const list = games.filter(g =>
+        (activeCat === "all" || g.cat === activeCat) &&
+        (g.title.toLowerCase().includes(q) || g.file.toLowerCase().includes(q))
+      );
+
+      stats.textContent = `${list.length} von ${games.length} Spielen verfügbar`;
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="loader">Keine Spiele gefunden.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(g =>
+        `<div class="card" onclick="openGame('${g.file.replace(/'/g, "\\'")}')">${g.title}</div>`
+      ).join("");
+    }
+
+    async function init() {
+      const apiUrl = `https://github.com{OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`;
+      try {
+        const res = await fetch(apiUrl);
+        if (!res.ok) throw new Error("GitHub-API Rate-Limit erreicht – bitte kurz warten");
+        const data = await res.json();
+
+        games = data.tree
+          .filter(item => item.type === "blob" && /\.(html|htm)$/i.test(item.path))
+          .filter(item => item.path.toLowerCase() !== "index.html")
+          .map(item => ({
+            file: item.path,
+            title: toTitle(item.path),
+            cat: getCategory(item.path)
+          }))
+          .sort((a, b) => a.title.localeCompare(b.title));
+
+        render();
+      } catch (err) {
+        grid.innerHTML = `<div class="loader">Fehler: ${err.message}</div>`;
+      }
+    }
+
+    search.addEventListener("input", render);
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCat = btn.dataset.cat;
+        render();
+      });
+    });
+
+    init();
+  </script>
+</body>
+</html>
